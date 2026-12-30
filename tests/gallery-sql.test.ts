@@ -33,6 +33,21 @@ test("gallery migration enforces isolation, admission, leases and deletion inter
     await db.exec(
       await readFile("supabase/migrations/202612300001_albums.sql", "utf8"),
     );
+    const probe = await readFile("scripts/check-isolation.sql", "utf8");
+    await db.exec(probe);
+    assert.equal(
+      (await db.query("select * from humanis_photos")).rows.length,
+      0,
+    );
+    await db.exec(
+      "create policy test_overbroad on humanis_photos for select to authenticated using (true)",
+    );
+    await assert.rejects(db.exec(probe), /CROSS_ACCOUNT_READ/);
+    await db.exec("drop policy test_overbroad on humanis_photos");
+    assert.equal(
+      (await db.query("select * from humanis_photos")).rows.length,
+      0,
+    );
     await db.query(
       `insert into public.humanis_photos(id,owner_id,title,original_path,mime_type) values($1,$2,'Photo',$3,'image/png')`,
       [photo, owner, `${owner}/${photo}/original.png`],

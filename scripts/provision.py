@@ -13,6 +13,9 @@ import urllib.error
 import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
+LOCAL_SDK = Path.home()/".local/opt/humanis/google-cloud-sdk/bin"
+if (LOCAL_SDK/"gcloud").is_file():
+    os.environ["PATH"] = str(LOCAL_SDK)+os.pathsep+os.environ.get("PATH","")
 REGION = "europe-west1"
 SERVICE = "humanis-staging"
 PROD_REF = "pcgxeefgmiwjmsrwpmmd"
@@ -210,6 +213,7 @@ def database(project, url, store):
         if not any(u.get("email") == email for u in users):
             request("https://"+ref+".supabase.co/auth/v1/admin/users", server,
                     {"email": email, "email_confirm": True}, headers={"apikey": server})
+    sql((ROOT/"scripts/check-isolation.sql").read_text())
     store("stage-testers", ";".join(testers))
     return ref
 

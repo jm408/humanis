@@ -9,6 +9,9 @@ if (live && !process.env.GEMINI_API_KEY)
 const limit = Number(process.env.HUMANIS_QA_LIMIT || 1);
 if (live && (!Number.isInteger(limit) || limit < 1 || limit > 8))
   throw Error("Limit must be 1–8");
+const offset = Number(process.env.HUMANIS_QA_OFFSET || 0);
+if (live && (!Number.isInteger(offset) || offset < 0 || offset + limit > 12))
+  throw Error("Campaign outside corpus");
 const dir = live
   ? "test-results/campaign-" + Date.now()
   : "test-results/corpus";
@@ -18,7 +21,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   const cases: string[] = [];
-  for (const file of ["synthetic", "details"]) {
+  for (const file of ["synthetic", "details", "control"]) {
     const sheet = (await readFile("tests/corpus/" + file + ".png")).toString(
       "base64",
     );
@@ -50,8 +53,8 @@ try {
     }, sheet);
     cases.push(...images);
   }
-  if (cases.length !== 8 || new Set(cases).size !== 8)
-    throw Error("Expected eight distinct cases");
+  if (cases.length !== 12 || new Set(cases).size !== 12)
+    throw Error("Expected twelve distinct cases");
   const report = [];
   for (const [i, imageBase64] of cases.entries()) {
     const name = [
@@ -63,12 +66,16 @@ try {
       "cat",
       "wedding",
       "shop",
+      "intact",
+      "sisters",
+      "station",
+      "violin",
     ][i];
     await writeFile(
       dir + "/" + name + ".png",
       Buffer.from(parseImage(imageBase64).data, "base64"),
     );
-    if (!live || i >= limit) {
+    if (!live || i < offset || i >= offset + limit) {
       console.log(name, "input only");
       continue;
     }

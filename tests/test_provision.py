@@ -40,7 +40,7 @@ class Staging(TestCase):
         project=dict(name=PROJECT,organization_slug="org",id=REF,region="eu-west-2",status="ACTIVE_HEALTHY")
         api = Mock(side_effect=[[],project,project,[],{},{"disable_signup":True},[],[],[{"ok":True}],
           [{"type":"publishable","api_key":"sb_publishable_fake"},{"type":"secret","api_key":"sb_secret_fake"}],
-          {"users":[]},{},{}])
+          {"users":[]},{},{},[]])
         store=Mock()
         with patch.object(kit,"private_input",side_effect=["test","a@example.org;b@example.org"]), \
              patch("builtins.input",return_value="org"),patch.object(kit,"cloud",return_value=""),patch.object(kit,"request",api):

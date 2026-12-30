@@ -1,3 +1,5 @@
+> Historical V0.3 procedure. For V1 use [the staging guide](docs/V1.md).
+
 # Humanis 0.3: gallery and background batch processing
 
 The code is ready for staging/production only after the migration and infrastructure steps below. Existing authentication remains mandatory. Do not deploy this release using the old image-only command before configuration; single-photo restoration now uses the durable queue too.

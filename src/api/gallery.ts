@@ -12,6 +12,8 @@ export interface RestorationVersion {
   resultUrl: string | null;
 }
 export interface GalleryPhoto {
+  album?: string;
+  description?: string;
   id: string;
   title: string;
   year: string;
@@ -28,8 +30,10 @@ async function json<T>(response: Response): Promise<T> {
   if (!response.ok) throw new Error(data.error || "Gallery request failed.");
   return data;
 }
-export const fetchGallery = (offset = 0) =>
-  authenticatedFetch(`/api/photos?offset=${offset}`).then((response) =>
+export const fetchGallery = (offset = 0, album = "") =>
+  authenticatedFetch(
+    `/api/photos?offset=${offset}&album=${encodeURIComponent(album)}`,
+  ).then((response) =>
     json<{ photos: GalleryPhoto[]; hasMore: boolean }>(response),
   );
 export const fetchPhoto = (id: string) =>
@@ -88,16 +92,6 @@ export function studioPhoto(
       "",
     historicalEra: "Archival Photo",
     hotspots: [],
-    conservationReport: {
-      facialIntegrityScore: 0,
-      skinTextureScore: 0,
-      damageRemovedScore: 0,
-      textileAccuracyScore: 0,
-      overallMasteryScore: 0,
-      summary:
-        "Saved restoration. Automated fidelity scores have not been measured.",
-      details: [],
-    },
   };
 }
 export async function downloadImage(url: string, name: string) {

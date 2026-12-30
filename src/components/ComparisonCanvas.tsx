@@ -191,7 +191,7 @@ export const ComparisonCanvas: React.FC<ComparisonCanvasProps> = ({
           <div className="absolute inset-0 bg-zinc-950/90 backdrop-blur-md z-40 flex flex-col items-center justify-center p-4 text-center space-y-3">
             <Cpu className="w-10 h-10 animate-pulse text-amber-400" />
             <h4 className="text-sm font-bold text-zinc-100 uppercase tracking-wider">
-              Humanizing Photo...
+              Restoring photo...
             </h4>
             <p className="text-xs text-amber-300/80 max-w-xs">
               Calculating period pigments, skin subsurface scattering, and natural lighting.
@@ -253,7 +253,7 @@ export const ComparisonCanvas: React.FC<ComparisonCanvasProps> = ({
                     Ready for AI
                   </span>
                   <span className="text-[10px] text-zinc-300 max-w-[140px] mt-0.5">
-                    Click RUN AI RESTORATION to generate colorized pixels
+                    Click RUN AI RESTORATION to create a restored copy
                   </span>
                 </div>
               )}

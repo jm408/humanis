@@ -41,6 +41,12 @@ function dbError(error: any) {
       "JOB_ACTIVE",
       "This photo already has a treatment in progress.",
     );
+  if (text.includes("DAILY_LIMIT"))
+    throw new GalleryError(
+      429,
+      "DAILY_LIMIT",
+      "Daily AI limit reached. Try again tomorrow.",
+    );
   if (text.includes("JOB_LIMIT"))
     throw new GalleryError(
       429,
@@ -177,6 +183,8 @@ export async function photoView(db: SupabaseClient, photo: any, jobs: any[]) {
   return {
     id: photo.id,
     title: photo.title,
+    album: photo.album_id,
+    description: photo.description,
     year: photo.year,
     location: photo.location,
     context: photo.context,
@@ -190,16 +198,20 @@ export async function listPhotos(
   owner: string,
   offset: number,
   db = adminClient(),
+  album?: string,
 ) {
-  const photos = await db
+  const query = db
     .from("humanis_photos")
     .select("*")
     .eq("owner_id", owner)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .range(offset, offset + 24);
+    .range(offset, offset + 25);
+  const photos = await (album
+    ? query.eq("album_id", validateUuid(album))
+    : query);
   dbError(photos.error);
-  const ids = photos.data!.map((photo) => photo.id);
+  const ids = photos.data!.slice(0, 25).map((photo) => photo.id);
   if (!ids.length) return { photos: [], hasMore: false };
   const jobs = await db
     .from("humanis_jobs")
@@ -220,7 +232,7 @@ export async function listPhotos(
   }
   return {
     photos: await Promise.all(
-      photos.data!.map((photo) =>
+      photos.data!.slice(0, 25).map((photo) =>
         photoView(
           db,
           photo,
@@ -228,7 +240,7 @@ export async function listPhotos(
         ),
       ),
     ),
-    hasMore: photos.data!.length === 25,
+    hasMore: photos.data!.length > 25,
   };
 }
 export async function getPhoto(owner: string, id: string, db = adminClient()) {
@@ -273,14 +285,16 @@ export async function queuePhoto(
       "Background processing is not configured yet.",
     );
   const fields = contextFields(body);
-  const result = await db.rpc("humanis_create_job", {
-    p_id: validateUuid(body.jobId),
-    p_photo: validateUuid(id),
-    p_owner: owner,
-    p_year: fields.year,
-    p_location: fields.location,
-    p_context: fields.context,
-  }).single<{ id: string; status: string; enqueued_at: string | null }>();
+  const result = await db
+    .rpc("humanis_create_job", {
+      p_id: validateUuid(body.jobId),
+      p_photo: validateUuid(id),
+      p_owner: owner,
+      p_year: fields.year,
+      p_location: fields.location,
+      p_context: fields.context,
+    })
+    .single<{ id: string; status: string; enqueued_at: string | null }>();
   dbError(result.error);
   const job = result.data;
   if (job.status === "queued" && !job.enqueued_at) {
@@ -301,10 +315,12 @@ export async function deletePhoto(
   id: string,
   db = adminClient(),
 ) {
-  const result = await db.rpc("humanis_begin_delete", {
-    p_id: validateUuid(id),
-    p_owner: owner,
-  }).single<{ original_path: string }>();
+  const result = await db
+    .rpc("humanis_begin_delete", {
+      p_id: validateUuid(id),
+      p_owner: owner,
+    })
+    .single<{ original_path: string }>();
   dbError(result.error);
   const jobs = await db
     .from("humanis_jobs")
@@ -392,7 +408,7 @@ export async function processJob(
       .eq("lease_token", lease)
       .eq("status", "processing");
     dbError(saved.error);
-    console.log(JSON.stringify({ event: "job_succeeded", jobId: id }));
+    console.log(JSON.stringify({ event: "job_succeeded" }));
   } catch (error) {
     // Persist AI failures rather than silently retrying a chargeable generation.
     // Infrastructure failures return non-2xx so Cloud Tasks retries after the lease expires.
@@ -401,7 +417,7 @@ export async function processJob(
     console.error(
       JSON.stringify({
         event: "job_failed",
-        jobId: id,
+
         status: details.status,
         code: details.code,
         reason: details.reason,

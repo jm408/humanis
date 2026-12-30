@@ -1,3 +1,6 @@
+import { eraseAccount } from "./src/services/account.js";
+import { adminClient } from "./src/services/gallery.js";
+import { albums, shared } from "./src/services/albums.js";
 import buildInfo from "./src/buildInfo.generated.json";
 import { galleryRouter, workerRouter } from "./src/services/galleryRoutes.js";
 import { requireAuth } from "./src/services/auth.js";
@@ -15,8 +18,27 @@ const directory = path.dirname(fileURLToPath(import.meta.url));
 export function createApp(
   dependencies = { colorizePhotoWithGemini, restoreWithReplicate },
   authenticate: express.RequestHandler = requireAuth,
+  quota?: express.RequestHandler,
 ) {
   const app = express();
+  app.use((_req, res, next) => {
+    res.set({
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Cache-Control": "no-store",
+    });
+    next();
+  });
+  app.post("/api/shared", express.json({ limit: "1kb" }), shared);
+  app.delete("/api/account", authenticate, eraseAccount);
+  app.get("/api/albums", authenticate, albums);
+  app.post(
+    "/api/albums",
+    authenticate,
+    express.json({ limit: "16kb" }),
+    albums,
+  );
   app.disable("x-powered-by");
   app.get("/api/version", (_req, res) => {
     res.set("Cache-Control", "no-store");
@@ -37,6 +59,25 @@ export function createApp(
     authenticate,
   );
   app.use("/api/photos", galleryRouter());
+  app.use(
+    ["/api/colorize", "/api/analyze-photo"],
+    quota ??
+      (async (_req, res, next) => {
+        try {
+          const { data, error } = await adminClient().rpc("humanis_reserve", {
+            account: res.locals.userId,
+          });
+          if (error) throw error;
+          if (!data)
+            return void res
+              .status(429)
+              .json({ error: "Daily AI limit reached." });
+          next();
+        } catch {
+          res.status(503).json({ error: "AI quota unavailable." });
+        }
+      }),
+  );
   app.get("/api/auth/me", (_req, res) => {
     res.set("Cache-Control", "no-store");
     res.json({ userId: res.locals.userId });
@@ -82,12 +123,10 @@ export function createApp(
             });
           } catch {
             if (service !== "auto" || !geminiKey)
-              return res
-                .status(502)
-                .json({
-                  success: false,
-                  error: "Replicate restoration failed. Please retry.",
-                });
+              return res.status(502).json({
+                success: false,
+                error: "Replicate restoration failed. Please retry.",
+              });
           }
         }
         if (!geminiKey)

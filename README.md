@@ -1,3 +1,5 @@
+> V1 integration in progress. See [qualification, staging and rollback](docs/V1.md).
+
 # Humanis
 
 Historical photo restoration and colorization studio (React/Vite + Express).

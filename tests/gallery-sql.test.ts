@@ -30,6 +30,9 @@ test("gallery migration enforces isolation, admission, leases and deletion inter
         "utf8",
       ),
     );
+    await db.exec(
+      await readFile("supabase/migrations/202612300001_albums.sql", "utf8"),
+    );
     await db.query(
       `insert into public.humanis_photos(id,owner_id,title,original_path,mime_type) values($1,$2,'Photo',$3,'image/png')`,
       [photo, owner, `${owner}/${photo}/original.png`],
@@ -156,6 +159,44 @@ test("gallery migration enforces isolation, admission, leases and deletion inter
       0,
       "completed jobs never regenerate",
     );
+    await db.exec(`insert into humanis_albums(id,owner_id,title,digest,expires,versions)
+    values('${owner}','${owner}','Album','token',now()+interval '1 day',array['${job}'::uuid]),
+    ('${other}','${other}','Other',null,null,'{}');`);
+    await assert.rejects(
+      db.exec(`update humanis_photos set album_id='${other}'`),
+      /foreign key/,
+    );
+    await db.exec(`update humanis_photos set album_id='${owner}'`);
+    const visible = async () =>
+      (await db.query("select * from humanis_shared('token')")).rows.length;
+    assert.equal(await visible(), 1);
+    await db.exec("set role authenticated");
+    await assert.rejects(visible(), /permission denied/);
+    await assert.rejects(
+      db.query("select * from humanis_albums"),
+      /permission denied/,
+    );
+    await db.exec("reset role; update humanis_albums set expires=now()");
+    assert.equal(await visible(), 0);
+    await db.exec(
+      "update humanis_albums set expires=now()+interval '1 day',digest=null",
+    );
+    assert.equal(await visible(), 0);
+    await db.exec(
+      `update humanis_albums set digest='token' where id='${owner}'; update humanis_photos set album_id=null; update humanis_photos set album_id='${owner}'`,
+    );
+    assert.equal(await visible(), 0);
+    await db.exec("delete from humanis_albums");
+    assert.equal(
+      (await db.query("select * from humanis_photos where album_id is null"))
+        .rows.length,
+      1,
+    );
+    await db.exec("update humanis_usage set calls=50");
+    assert.deepEqual(
+      (await db.query("select humanis_reserve($1) as ok", [owner])).rows,
+      [{ ok: false }],
+    );
     await db.query("select public.humanis_begin_delete($1,$2)", [photo, owner]);
     await assert.rejects(
       db.query("select public.humanis_create_job($1,$2,$3,$4,$5,$6)", [
@@ -167,6 +208,23 @@ test("gallery migration enforces isolation, admission, leases and deletion inter
         "",
       ]),
       /PHOTO_NOT_FOUND/,
+    );
+    await db.exec(
+      "alter table auth.users add column last_sign_in_at timestamptz default now()",
+    );
+    const metrics = await db.query(
+      await readFile("scripts/metrics.sql", "utf8"),
+    );
+    assert.equal(Number((metrics.rows[0] as any).activation_pct), 50);
+    assert.deepEqual(
+      (await db.query("select humanis_erase_start($1) as ok", [owner])).rows,
+      [{ ok: true }],
+    );
+    await assert.rejects(
+      db.exec(
+        `insert into humanis_photos(id,owner_id,title,original_path,mime_type) values('${lease}','${owner}','Test','path','image/jpeg')`,
+      ),
+      /ERASING/,
     );
     await db.query("delete from public.humanis_photos where id=$1", [photo]);
     assert.equal(

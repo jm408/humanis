@@ -178,6 +178,7 @@ export const RestorationToolbar: React.FC<RestorationToolbarProps> = ({
       </div>
 
       {/* Primary Action Button: Launch Real AI Colorization */}
+      <p className="text-xs text-amber-200">Google Gemini processes the photo and notes. AI may invent details. Compare with your original.</p>
       <div className="space-y-2">
         <button
           onClick={onRunColorize}
@@ -196,7 +197,7 @@ export const RestorationToolbar: React.FC<RestorationToolbarProps> = ({
           ) : (
             <>
               <Sparkles className="w-4.5 h-4.5 text-zinc-950 fill-zinc-950" />
-              <span className="tracking-wide uppercase text-[11px]">RUN AI RESTORATION & HUMANIZATION</span>
+              <span className="tracking-wide uppercase text-[11px]">RUN AI RESTORATION</span>
             </>
           )}
         </button>
@@ -206,7 +207,7 @@ export const RestorationToolbar: React.FC<RestorationToolbarProps> = ({
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start space-x-2 animate-in fade-in">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <p className="font-semibold text-rose-200">Colorization Error</p>
+              <p className="font-semibold text-rose-200">Restoration error</p>
               <p className="text-[11px] text-rose-300/90 leading-tight">{aiError}</p>
             </div>
           </div>

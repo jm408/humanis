@@ -27,7 +27,7 @@ test('missing configuration fails closed, health stays public', async () => {
 });
 test('both paid endpoints reject anonymous callers before parsing a body', async () => {
   configure();
-  await run(async url => { for (const route of ['/api/colorize', '/api/analyze-photo', '/api/photos']) assert.equal((await fetch(url + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'bad-json' })).status, 401); });
+  await run(async url => { for (const route of ['/api/colorize', '/api/analyze-photo', '/api/photos', '/api/albums', '/api/account']) assert.equal((await fetch(url + route, { method: route==='/api/account'?'DELETE':'POST', headers: { 'Content-Type': 'application/json' }, body: 'bad-json' })).status, 401); });
 });
 test('confirmed and approved email is required after server verification', async () => {
   configure(); userMock('outsider@example.com');

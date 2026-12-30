@@ -14,5 +14,7 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
+      - run: node --import tsx scripts/qualify.ts
+      - run: bash -n scripts/staging.sh
       - run: npm run build
       - run: docker build -t humanis .

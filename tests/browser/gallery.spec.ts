@@ -66,6 +66,7 @@ test("private gallery, two-file batch queue, viewport selection and mobile layou
       };
     else if (url.pathname === "/api/auth/me")
       body = { userId: "11111111-1111-4111-8111-111111111111" };
+    else if (url.pathname === "/api/albums") body = { albums: [] };
     else if (url.pathname === "/api/version")
       body = { version: "0.3.0", commit: "test123" };
     else if (url.pathname === "/api/photos" && req.method() === "GET")
@@ -129,5 +130,35 @@ test("private gallery, two-file batch queue, viewport selection and mobile layou
       () => document.documentElement.scrollWidth > window.innerWidth,
     ),
   ).toBe(false);
+  await page
+    .locator("input[capture]")
+    .setInputFiles("tests/corpus/synthetic.png");
+  await page.getByText("Rotate 90°").click();
+  await page.getByLabel(/Left crop/).fill("12");
+  await page.getByText("Add scan to batch").click();
+  await page.getByText("Import / retry failed uploads").click();
+  await expect.poll(() => saves).toBe(4);
+  await expect.poll(() => jobs).toBe(3);
   expect(errors).toEqual([]);
+});
+
+test("shared gallery fetches only through the proxy and handles revocation", async ({
+  page,
+}) => {
+  let revoked = false;
+  await page.route("**/api/shared", async (route) => {
+    const req = route.request();
+    expect(req.url()).not.toContain("private-token");
+    expect(req.postDataJSON().token).toBe("private-token");
+    if (revoked) return route.fulfill({ status: 404 });
+    if (req.postDataJSON().id)
+      return route.fulfill({ contentType: "image/png", body: png });
+    await route.fulfill({ json: ["version"] });
+  });
+  await page.goto("/share#private-token");
+  await expect(page.getByRole("img")).toHaveAttribute("src", /^blob:/);
+  revoked = true;
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText("unavailable");
+  await expect(page.getByRole("img")).toHaveCount(0);
 });

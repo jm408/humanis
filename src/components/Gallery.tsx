@@ -1,5 +1,6 @@
+import { Scan } from "./Scan";
+import { Albums, Details, useAlbums } from "./Albums";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { zip } from "fflate";
 import {
   fetchGallery,
   fetchPhoto,
@@ -16,6 +17,8 @@ interface BatchFile {
   id: string;
   jobId: string;
   file: File;
+  original?: File;
+  originalId?: string;
   status: string;
   error?: string;
   saved: boolean;
@@ -43,7 +46,8 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
   const [context, setContext] = useState("");
   const [runAfterImport, setRunAfterImport] = useState(true);
   const mounted = useRef(true);
-  const refreshing = useRef(false);
+  const [album, setAlbum] = useState("");
+  const sequence = useRef(0);
   const currentPage = useRef(page);
   currentPage.current = page;
   useEffect(() => {
@@ -54,12 +58,15 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
   }, []);
   const refresh = useCallback(
     async (quiet = false) => {
-      if (refreshing.current) return;
-      refreshing.current = true;
+      const request = ++sequence.current;
       if (!quiet) setLoading(true);
       try {
-        const result = await fetchGallery(page * 25);
-        if (mounted.current && currentPage.current === page) {
+        const result = await fetchGallery(page * 25, album);
+        if (
+          mounted.current &&
+          currentPage.current === page &&
+          request === sequence.current
+        ) {
           setPhotos(result.photos);
           setHasMore(result.hasMore);
           setError("");
@@ -67,11 +74,11 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
       } catch (error: any) {
         if (mounted.current) setError(error.message);
       } finally {
-        refreshing.current = false;
+        if (request !== sequence.current) return;
         if (mounted.current) setLoading(false);
       }
     },
-    [page],
+    [page, album],
   );
   useEffect(() => {
     setSelected([]);
@@ -81,6 +88,7 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
     }, 10000);
     return () => clearInterval(timer);
   }, [refresh]);
+  const manager = useAlbums(() => void refresh());
   const update = (id: string, values: Partial<BatchFile>) => {
     if (mounted.current)
       setBatch((prev) =>
@@ -99,6 +107,15 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
           error: undefined,
         });
         if (!item.saved) {
+          if (item.original)
+            await savePhoto({
+              id: item.originalId!,
+              imageBase64: await readFile(item.original),
+              title: "Camera original",
+              year,
+              location,
+              context,
+            });
           await savePhoto({
             id: item.id,
             imageBase64: await readFile(item.file),
@@ -126,10 +143,13 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
       void refresh(true);
     }
   }
-  function choose(files: FileList | null) {
+  function choose(files: FileList | File[] | null, original?: File) {
     if (!files) return;
     const all = Array.from(files);
-    if (all.length > 50) {
+    const pending = batch.filter(
+      (b) => !["Queued", "Saved"].includes(b.status),
+    );
+    if (pending.length + all.length > 50) {
       setError("Choose at most 50 photos per import.");
       return;
     }
@@ -144,15 +164,18 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
       return;
     }
     setError("");
-    setBatch(
-      all.map((file) => ({
+    setBatch([
+      ...pending,
+      ...all.map((file) => ({
+        original,
+        originalId: crypto.randomUUID(),
         file,
         id: crypto.randomUUID(),
         jobId: crypto.randomUUID(),
         status: "Ready",
         saved: false,
       })),
-    );
+    ]);
   }
   async function queueSelected() {
     setBusy(true);
@@ -232,6 +255,7 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
           `${photo.title.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80)}-${photo.id.slice(0, 8)}.${ext}`
         ] = new Uint8Array(await response.arrayBuffer());
       }
+      const { zip } = await import("fflate");
       const result = await new Promise<Uint8Array>((resolve, reject) =>
         zip(files, { level: 0 }, (error, data) =>
           error ? reject(error) : resolve(data),
@@ -269,6 +293,19 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
       )}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-4">
         <h2 className="font-semibold">Import & batch restoration</h2>
+        <Scan
+          disabled={
+            importing ||
+            batch.filter((b) => !["Queued", "Saved"].includes(b.status))
+              .length >= 50
+          }
+          add={(file, original) => choose([file], original)}
+        />
+        <p className="text-sm text-amber-200">
+          AI restoration sends your photo and context to Google Gemini.
+          Reconstructed details may be inaccurate. Compare with the original
+          before sharing.
+        </p>
         <p className="text-xs text-zinc-400">
           Up to 50 photos per import. Keep this page open during upload; queued
           restorations continue in the background.
@@ -354,6 +391,17 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
           </>
         )}
       </div>
+      <Albums
+        manager={manager}
+        album={album}
+        change={(id) => {
+          setAlbum(id);
+          setPhotos([]);
+          setPage(0);
+          setSelected([]);
+        }}
+        selected={photos.filter((p) => selected.includes(p.id))}
+      />
       <div className="flex flex-wrap gap-2 items-center text-xs">
         <button
           onClick={() => void refresh()}
@@ -426,6 +474,13 @@ export function Gallery({ onOpen }: { onOpen: (photo: PhotoItem) => void }) {
                 </div>
                 <div className="p-4 space-y-3">
                   <h2 className="font-semibold truncate">{photo.title}</h2>
+                  <Details photo={photo} manager={manager} />
+                  {manager.albums.some(
+                    (a) =>
+                      a.expires &&
+                      Date.parse(a.expires) > Date.now() &&
+                      photo.versions.some((v) => a.versions.includes(v.id)),
+                  ) && <p className="text-amber-300">Shared by link</p>}
                   <p className="text-xs text-zinc-400">
                     {photo.year || "Unknown period"} ·{" "}
                     {photo.location || "Unknown location"}

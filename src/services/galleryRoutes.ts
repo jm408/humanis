@@ -43,7 +43,14 @@ export function galleryRouter() {
       const offset = Number(req.query.offset || 0);
       if (!Number.isInteger(offset) || offset < 0 || offset > 100000)
         throw new GalleryError(400, "INVALID_PAGE", "Invalid gallery page.");
-      res.json(await listPhotos(res.locals.userId, offset));
+      res.json(
+        await listPhotos(
+          res.locals.userId,
+          offset,
+          undefined,
+          req.query.album as string,
+        ),
+      );
     }),
   );
   router.post(

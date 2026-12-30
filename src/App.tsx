@@ -33,20 +33,11 @@ export default function App() {
     description: "",
     historicalEra: "Archival Portrait",
     hotspots: [],
-    conservationReport: {
-      facialIntegrityScore: 100,
-      skinTextureScore: 100,
-      damageRemovedScore: 100,
-      textileAccuracyScore: 100,
-      overallMasteryScore: 100,
-      summary: "Enter historical context & launch AI engine.",
-      details: [],
-    },
   });
 
   const [activeTab, setActiveTab] = useState<
     "studio" | "report" | "ai-analysis" | "gallery"
-  >("studio");
+  >("gallery");
   const [selectedHotspot, setSelectedHotspot] = useState<FaceHotspot | null>(
     null,
   );
@@ -377,15 +368,13 @@ export default function App() {
                     <li className="flex items-start space-x-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <span>
-                        <strong>Identity:</strong> 100% facial geometry
-                        preserved.
+                        <strong>Identity:</strong> Check faces against the original.
                       </span>
                     </li>
                     <li className="flex items-start space-x-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <span>
-                        <strong>Incrustation:</strong> Skin tones & subsurface
-                        scattering.
+                        <strong>History:</strong> Check clothing and architecture.
                       </span>
                     </li>
                   </ul>
@@ -393,7 +382,7 @@ export default function App() {
                     onClick={() => setActiveTab("report")}
                     className="w-full py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 text-xs font-medium rounded-xl border border-zinc-800 transition flex items-center justify-center space-x-1 mt-1"
                   >
-                    <span>Conservation Report</span>
+                    <span>Restoration checklist</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -423,7 +412,7 @@ export default function App() {
                     Gemini AI Inspector
                   </h2>
                   <p className="text-xs text-zinc-400">
-                    Advanced neural analysis & historical optimization
+                    Gemini sends an interpretation that may contain errors.
                   </p>
                 </div>
               </div>

@@ -5,7 +5,7 @@ import { getAuthClient, authenticatedFetch } from "../auth";
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [approved, setApproved] = useState(false);
+  const [approved, setApproved] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,7 +15,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const update = (value: Session | null) => {
       if (alive) {
         setSession(value);
-        if (!value) setApproved(false);
+        if (!value) setApproved("");
         setLoading(false);
       }
     };
@@ -51,13 +51,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
         if (alive) {
-          setApproved(true);
+          setApproved(session.user.id);
           setMessage("");
         }
       })
       .catch((error) => {
         if (alive) {
-          setApproved(false);
+          setApproved("");
           setMessage(error.message);
         }
       });
@@ -103,7 +103,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       setBusy(false);
     }
   }
-  if (approved && session)
+  if (session && approved === session.user.id)
     return (
       <>
         <div className="bg-zinc-900 text-zinc-300 flex justify-end items-center gap-3 px-4 py-2 text-xs">
@@ -113,7 +113,40 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </button>
           {message && <span role="alert">{message}</span>}
         </div>
-        {children}
+        <React.Fragment key={session.user.id}>{children}</React.Fragment>
+        <details className="bg-zinc-950 text-zinc-400 p-4 text-sm">
+          <summary>Account settings</summary>
+          <button
+            disabled={busy}
+            className="text-rose-300 py-3"
+            onClick={async () => {
+              if (
+                prompt(
+                  "Permanently remove your account, originals, restorations and albums? Enter DELETE to confirm.",
+                ) !== "DELETE"
+              )
+                return;
+              setBusy(true);
+              try {
+                const response = await authenticatedFetch("/api/account", {
+                  method: "DELETE",
+                  headers: { "X-Humanis-Confirm": "DELETE" },
+                });
+                if (!response.ok) throw Error();
+                setApproved("");
+                await signOut();
+              } catch {
+                setMessage(
+                  "Deletion incomplete. Wait for any restorations to finish and retry.",
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Delete my account and photos
+          </button>
+        </details>
       </>
     );
   return (
@@ -121,7 +154,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
         <p className="text-amber-400 text-sm mb-2">HUMANIS · PRIVATE BETA</p>
         <h1 className="text-3xl font-semibold mb-3">
-          Bring your memories back to life.
+          Restore your family memories faithfully.
         </h1>
         <p className="text-zinc-400 mb-6">
           Sign in with your invited email to access the restoration studio.

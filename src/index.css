@@ -1,1 +1,5 @@
 @import "tailwindcss";
+.albums { font-size: .9rem; min-width: 0; color: #ddd; }
+.albums :is(button,input,textarea,select) { background:#27272a; border-radius:.6rem; padding:.65rem; max-width:100%; min-width:0; }
+.albums :is(button,summary) { color:#fcd68a; cursor:pointer; }
+.albums button:disabled { opacity:.5; cursor:default; }

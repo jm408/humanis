@@ -1,3 +1,5 @@
+> [Kit opérateur de préproduction privée et scénarios de recette](docs/OPERATEUR.md)
+
 > V1 integration in progress. See [qualification, staging and rollback](docs/V1.md).
 
 # Humanis

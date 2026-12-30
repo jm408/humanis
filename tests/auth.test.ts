@@ -50,3 +50,21 @@ test('forged tokens and empty allowlist are rejected', async () => {
 test('internal worker rejects anonymous callers independently of user authentication', async () => {
   await run(async url => { assert.equal((await fetch(url + '/api/internal/process-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({jobId:'fake'}) })).status, 401); });
 });
+
+test('deletion requires explicit confirmation after authentication', async () => {
+  configure(); userMock('invited@example.com');
+  await run(async url => {
+    const response = await fetch(url+'/api/account', {method:'DELETE',headers:{Authorization:'Bearer verified-token'}});
+    assert.equal(response.status,400);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+  });
+});
+test('unverified accounts cannot create or revoke shares', async () => {
+  configure(); userMock('invited@example.com',false);
+  await run(async url => {
+    for(const action of ['share','revoke']){
+      const response=await fetch(url+'/api/albums',{method:'POST',headers:{Authorization:'Bearer verified-token','Content-Type':'application/json'},body:JSON.stringify({action})});
+      assert.equal(response.status,403);
+    }
+  });
+});

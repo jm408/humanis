@@ -11,3 +11,4 @@ src/buildInfo.generated.json
 
 playwright-report/
 test-results/
+__pycache__/

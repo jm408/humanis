@@ -6,48 +6,69 @@ import { aiErrorDetails } from "../src/services/aiError.js";
 const live = process.argv.includes("--live");
 if (live && !process.env.GEMINI_API_KEY)
   throw Error("Missing injected Gemini credential");
-const dir = "test-results/corpus";
+const limit = Number(process.env.HUMANIS_QA_LIMIT || 1);
+if (live && (!Number.isInteger(limit) || limit < 1 || limit > 8))
+  throw Error("Limit must be 1–8");
+const dir = live
+  ? "test-results/campaign-" + Date.now()
+  : "test-results/corpus";
+console.log(dir);
 await mkdir(dir, { recursive: true });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  const sheet = (await readFile("tests/corpus/synthetic.png")).toString(
-    "base64",
-  );
-  const cases = await page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = "data:image/png;base64," + data;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width / 2;
-    canvas.height = image.height / 2;
-    return [0, 1, 2, 3].map((i) => {
-      const w = canvas.width,
-        h = canvas.height;
-      canvas
-        .getContext("2d")!
-        .drawImage(
-          image,
-          (i % 2) * w,
-          ((i - (i % 2)) / 2) * h,
-          w,
-          h,
-          0,
-          0,
-          w,
-          h,
-        );
-      return canvas.toDataURL();
-    });
-  }, sheet);
+  const cases: string[] = [];
+  for (const file of ["synthetic", "details"]) {
+    const sheet = (await readFile("tests/corpus/" + file + ".png")).toString(
+      "base64",
+    );
+    const images = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width / 2;
+      canvas.height = image.height / 2;
+      return [0, 1, 2, 3].map((i) => {
+        const w = canvas.width,
+          h = canvas.height;
+        canvas
+          .getContext("2d")!
+          .drawImage(
+            image,
+            (i % 2) * w,
+            ((i - (i % 2)) / 2) * h,
+            w,
+            h,
+            0,
+            0,
+            w,
+            h,
+          );
+        return canvas.toDataURL();
+      });
+    }, sheet);
+    cases.push(...images);
+  }
+  if (cases.length !== 8 || new Set(cases).size !== 8)
+    throw Error("Expected eight distinct cases");
   const report = [];
   for (const [i, imageBase64] of cases.entries()) {
-    const name = ["portrait", "group", "colour", "phone"][i];
+    const name = [
+      "portrait",
+      "group",
+      "colour",
+      "phone",
+      "bicycles",
+      "cat",
+      "wedding",
+      "shop",
+    ][i];
     await writeFile(
       dir + "/" + name + ".png",
       Buffer.from(parseImage(imageBase64).data, "base64"),
     );
-    if (!live) {
+    if (!live || i >= limit) {
       console.log(name, "input only");
       continue;
     }
@@ -71,6 +92,10 @@ try {
       });
     }
     await writeFile(dir + "/results.json", JSON.stringify(report, null, 2));
+    if (report.at(-1)?.status !== "review required") {
+      process.exitCode = 1;
+      break;
+    }
   }
 } finally {
   await browser.close();

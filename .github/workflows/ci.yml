@@ -16,5 +16,6 @@ jobs:
       - run: npm run test:ui
       - run: node --import tsx scripts/qualify.ts
       - run: bash -n scripts/staging.sh
+      - run: python3 -m unittest discover -s tests
       - run: npm run build
       - run: docker build -t humanis .

@@ -49,3 +49,30 @@ test('auto falls back to Gemini; explicit Gemini bypasses Replicate', async () =
   assert.equal((await request({ imageBase64: image, service: 'gemini' }, deps)).status, 200);
   assert.equal(replicateCalls, 1);
 });
+
+test('exhausted or unavailable quota blocks both synchronous AI endpoints before any provider call',async()=>{
+  const saved={...process.env},real=globalThis.fetch;
+  process.env.SUPABASE_URL='https://test.supabase.co';
+  process.env.SUPABASE_SECRET_KEY='fake';
+  let offline=false, otherCalls=0;
+  globalThis.fetch=async (input,init)=>{
+    if(String(input).endsWith('/rpc/humanis_reserve')){
+      assert.deepEqual(JSON.parse(String(init?.body)),{account:'test'});
+      return offline?Response.json({error:'private'},{status:400}):Response.json(false);
+    }
+    otherCalls++;throw Error();
+  };
+  const server=createApp(undefined,(_req,res,next)=>{res.locals.userId='test';next()}).listen(0,'127.0.0.1');
+  try{
+    await new Promise(resolve=>server.once('listening',resolve));
+    const {port}=server.address() as {port:number};
+    for(const path of ['colorize','analyze-photo']){
+      for(offline of [false,true]){
+        const reply=await real('http://127.0.0.1:'+port+'/api/'+path,{method:'POST'});
+        assert.equal(reply.status,offline?503:429);
+        assert.ok(!(await reply.text()).includes('private'));
+      }
+    }
+    assert.equal(otherCalls,0);
+  }finally{server.close();process.env=saved;globalThis.fetch=real}
+});

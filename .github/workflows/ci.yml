@@ -1,0 +1,22 @@
+name: Humanis checks
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - run: node --import tsx scripts/qualify.ts
+      - run: bash -n scripts/staging.sh
+      - run: bash scripts/session.sh plan humanis-stg-test123
+      - run: python3 -m unittest discover -b -s tests
+      - run: npm run build
+      - run: docker build -t humanis .

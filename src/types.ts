@@ -11,6 +11,7 @@ export interface FaceHotspot {
 }
 
 export interface PhotoItem {
+  saved?: boolean;
   id: string;
   title: string;
   year: string;
@@ -20,19 +21,6 @@ export interface PhotoItem {
   description: string;
   historicalEra: string;
   hotspots: FaceHotspot[];
-  conservationReport: {
-    facialIntegrityScore: number;
-    skinTextureScore: number;
-    damageRemovedScore: number;
-    textileAccuracyScore: number;
-    overallMasteryScore: number;
-    summary: string;
-    details: {
-      category: string;
-      originalIssue: string;
-      restorationApplied: string;
-    }[];
-  };
 }
 
 export interface RestorationSettings {

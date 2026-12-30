@@ -13,7 +13,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   onClose,
   onPhotoUploaded
 }) => {
-  const [imageUrl, setImageUrl] = useState('');
+  const [error,setError]=useState("");
+  function valid(file:File){
+    const ok=file.size<=18*1024*1024&&["image/jpeg","image/png","image/webp"].includes(file.type);
+    setError(ok?"":"Choose a JPEG, PNG or WebP up to 18 MB.");
+    setPreviewFile(null);
+    return ok;
+  }
   const [title, setTitle] = useState('');
   const [year, setYear] = useState('');
   const [location, setLocation] = useState('');
@@ -24,7 +30,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (file && valid(file)) {
       const reader = new FileReader();
       reader.onload = (evt) => {
         const result = evt.target?.result as string;
@@ -49,7 +55,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     e.stopPropagation();
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
+      const file = e.dataTransfer.files[0]; if(!valid(file))return;
       const reader = new FileReader();
       reader.onload = (evt) => {
         setPreviewFile(evt.target?.result as string);
@@ -60,43 +66,19 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const activeImage = previewFile || imageUrl || 'https://picsum.photos/seed/vintage-portrait/800/1200';
+    if(!previewFile)return;
+    const activeImage = previewFile;
 
     const customItem: PhotoItem = {
-      id: `user-upload-${Date.now()}`,
-      title: title || 'User Uploaded Historical Portrait',
-      year: year || '1946',
-      location: location || 'France',
+      id: crypto.randomUUID(),
+      title: title || 'Family photograph',
+      year: year || '',
+      location: location || '',
       originalUrl: activeImage,
       restoredUrl: activeImage, // Simulated restoration layer
       historicalEra: 'Archival Portrait',
-      description: 'Custom photo loaded into the AuraRestore engine for AI facial humanization, noise reduction, and colorization.',
-      hotspots: [
-        {
-          id: 'user-face-1',
-          x: 50,
-          y: 40,
-          label: 'Primary Subject',
-          title: 'Facial Anatomy & Eyes',
-          originalNote: 'Monochrome contrast, film grain.',
-          restoredNote: 'Reconstructed pupil catchlights and natural flesh undertones.'
-        }
-      ],
-      conservationReport: {
-        facialIntegrityScore: 98.5,
-        skinTextureScore: 97.2,
-        damageRemovedScore: 99.0,
-        textileAccuracyScore: 96.8,
-        overallMasteryScore: 98.0,
-        summary: 'Custom restoration processed. Preserved 100% facial geometry and unique bone structure.',
-        details: [
-          {
-            category: 'Facial Preservation',
-            originalIssue: 'Monochrome shadows.',
-            restorationApplied: 'Enhanced ocular sclera, skin subsurface scattering, and crisp feature details.'
-          }
-        ]
-      }
+      description: '',
+      hotspots: []
     };
 
     onPhotoUploaded(customItem);
@@ -122,7 +104,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
         {/* Modal Body Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Drag and Drop Zone */}
+          {error&&<p role="alert">{error}</p>}
           <div
             onDragEnter={handleDrag}
             onDragLeave={handleDrag}
@@ -134,7 +116,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           >
             <input
               type="file"
-              accept="image/*"
+              aria-label="Choose a photograph" accept="image/jpeg,image/png,image/webp"
               onChange={handleFileChange}
               className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
             />
@@ -156,24 +138,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 <div className="text-xs text-zinc-300 font-medium">
                   Drag and drop your B&W or damaged photo here
                 </div>
-                <p className="text-[11px] text-zinc-500">Supports JPG, PNG, WEBP up to 25MB</p>
+                <p className="text-[11px] text-zinc-500">Supports JPG, PNG, WEBP up to 18 MB</p>
               </div>
             )}
-          </div>
-
-          {/* Or URL input */}
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-zinc-400">Or Image URL</label>
-            <div className="relative">
-              <LinkIcon className="w-4 h-4 absolute left-3 top-3 text-zinc-500" />
-              <input
-                type="url"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://example.com/historical-portrait.jpg"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-4 py-2 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-500/60"
-              />
-            </div>
           </div>
 
           <div className="space-y-3">
@@ -212,11 +179,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           </div>
 
           <button
-            type="submit"
+            type="submit" disabled={!previewFile}
             className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs rounded-xl shadow-lg shadow-amber-950/40 transition flex items-center justify-center space-x-2 mt-2"
           >
             <Sparkles className="w-4 h-4" />
-            <span>Load into Restoration Engine</span>
+            <span>Open in studio</span>
           </button>
         </form>
       </div>

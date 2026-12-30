@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '../auth';
+import { urlToBase64 } from "../utils/imageUtils";
 import React, { useState } from 'react';
 import { Sparkles, X, Loader2, Bot } from 'lucide-react';
 import { PhotoItem } from '../types';
@@ -86,26 +88,18 @@ export const GeminiAnalysisModal: React.FC<GeminiAnalysisModalProps> = ({
     const defaultPrompt = customPrompt || prompt || `Analyze this specific historical photo (${contextInfo}). Provide a short 3-point diagnostic focusing strictly on facial catchlights, period clothing pigments, and optical depth restoration. Keep it concise.`;
 
     try {
-      const response = await fetch('/api/analyze-photo', {
+      const response = await authenticatedFetch('/api/analyze-photo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: defaultPrompt,
-          imageBase64: photo.originalUrl || ''
+          imageBase64: await urlToBase64(photo.originalUrl || '')
         })
       });
 
       const data = await response.json();
-      if (data.analysis) {
-        setAiResult(data.analysis);
-      } else {
-        setAiResult(
-          "**Gemini AI Inspection Diagnostic:**\n\n" +
-          "* **Facial Anatomy:** Ocular geometry & eye catchlights intact.\n" +
-          "* **Textiles:** Period-accurate fabric tones based on specified era.\n" +
-          "* **Optics:** Natural daylight depth-of-field separation."
-        );
-      }
+      if (!response.ok || !data.analysis) throw new Error(data.error || 'No analysis returned.');
+      setAiResult(data.analysis);
     } catch (err) {
       console.error(err);
       setAiResult("Inspection failed. Please check network connection or API credentials.");
